@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Engineer’s Journey - Final Upgrade</title>
+
+<style>
+body{
+font-family: Arial;
+background: linear-gradient(#6fb1fc,#e6f0ff);
+text-align:center;
+}
+
+#stats{
+font-size:18px;
+margin:10px;
+}
+
+#progressContainer{
+width:400px;
+height:20px;
+background:#ddd;
+margin:auto;
+border-radius:10px;
+overflow:hidden;
+}
+
+#progressBar{
+height:100%;
+width:0%;
+background:#4CAF50;
+transition:width 0.5s;
+}
+
+#gameArea{
+width:600px;
+height:350px;
+background:#fff;
+margin:20px auto;
+border:3px solid black;
+position:relative;
+overflow:hidden;
+}
+
+#player{
+width:30px;
+height:30px;
+background:#2196F3;
+position:absolute;
+top:150px;
+left:20px;
+border-radius:5px;
+animation: run 0.3s infinite alternate;
+}
+
+@keyframes run{
+0%{transform:scale(1);}
+100%{transform:scale(1.1);}
+}
+
+.obstacle{
+width:40px;
+height:40px;
+background:red;
+position:absolute;
+}
+
+#goal{
+width:35px;
+height:35px;
+background:limegreen;
+position:absolute;
+right:10px;
+top:150px;
+}
+
+#quizBox{
+position:absolute;
+top:0;
+left:0;
+width:100%;
+height:100%;
+background:rgba(0,0,0,0.75);
+color:white;
+display:none;
+padding-top:80px;
+}
+
+button{
+padding:8px 12px;
+margin-top:10px;
+cursor:pointer;
+}
+
+#restartBtn{
+margin:10px;
+}
+
+#message{
+margin-top:10px;
+font-weight:bold;
+}
+</style>
+</head>
+
+<body>
+
+<h1>Engineer’s Journey</h1>
+
+<button id="restartBtn" onclick="location.reload()">Restart Game</button>
+
+<div id="stats">
+Lives: <span id="lives">3</span> |
+Score: <span id="score">100</span>
+</div>
+
+<div id="progressContainer">
+<div id="progressBar"></div>
+</div>
+
+<h3 id="levelTitle"></h3>
+
+<div id="gameArea"></div>
+
+<div id="message"></div>
+
+<script>
+
+let lives = 3
+let score = 100
+let levelIndex = 0
+let gameRunning = true
+
+let x = 20
+let y = 150
+
+let player, goal, obstacles
+let activeObstacle = null
+
+// 🎯 Difficulty scaling levels
+const levels = [
+{
+title: "Level 1: Basics",
+speed: 10,
+obstacles: [
+{top:50,left:200,q:"2 + 2?",a:"4",used:false},
+{top:150,left:300,q:"Water formula?",a:"h2o",used:false}
+]
+},
+{
+title: "Level 2: Intermediate Training",
+speed: 8,
+obstacles: [
+{top:40,left:180,q:"CPU stands for?",a:"central processing unit",used:false},
+{top:120,left:280,q:"Binary uses?",a:"0 and 1",used:false},
+{top:200,left:400,q:"HTML is for?",a:"websites",used:false}
+]
+},
+{
+title: "Level 3: Career Level",
+speed: 6,
+obstacles: [
+{top:60,left:150,q:"JS runs in?",a:"browser",used:false},
+{top:140,left:260,q:"UI means?",a:"user interface",used:false},
+{top:220,left:360,q:"Engineers solve?",a:"problems",used:false},
+{top:100,left:450,q:"Main engineering skill?",a:"problem solving",used:false}
+]
+}
+]
+
+// 📊 UI updates
+function updateStats(){
+document.getElementById("lives").innerText = lives
+document.getElementById("score").innerText = score
+}
+
+// 📈 progress
+function updateProgress(){
+let percent = (levelIndex / levels.length) * 100
+document.getElementById("progressBar").style.width = percent + "%"
+}
+
+// 🧱 build level
+function renderLevel(){
+
+let level = levels[levelIndex]
+
+document.getElementById("levelTitle").innerText = level.title
+
+let html = `<div id="player"></div><div id="goal"></div>`
+
+for(let i=0;i<level.obstacles.length;i++){
+let o = level.obstacles[i]
+
+html += `
+<div class="obstacle"
+data-index="${i}"
+style="top:${o.top}px; left:${o.left}px;">
+</div>`
+}
+
+html += `
+<div id="quizBox">
+<h2 id="questionText"></h2>
+<input id="answerInput" placeholder="Answer">
+<br>
+<button onclick="submitAnswer()">Submit</button>
+</div>
+`
+
+document.getElementById("gameArea").innerHTML = html
+
+player = document.getElementById("player")
+goal = document.getElementById("goal")
+obstacles = document.getElementsByClassName("obstacle")
+
+x = 20
+y = 150
+movePlayer()
+}
+
+// 🧍 movement
+function movePlayer(){
+
+let speed = levels[levelIndex].speed
+
+x = Math.max(0, Math.min(570, x))
+y = Math.max(0, Math.min(320, y))
+
+player.style.left = x + "px"
+player.style.top = y + "px"
+}
+
+// 🎮 controls
+document.addEventListener("keydown", function(e){
+if(!gameRunning) return
+if(document.getElementById("quizBox")?.style.display === "block") return
+
+let speed = levels[levelIndex].speed
+
+if(e.key === "ArrowRight") x += speed
+if(e.key === "ArrowLeft") x -= speed
+if(e.key === "ArrowUp") y -= speed
+if(e.key === "ArrowDown") y += speed
+
+movePlayer()
+checkCollision()
+})
+
+// ⚠️ collision system
+function checkCollision(){
+
+let p = player.getBoundingClientRect()
+let g = goal.getBoundingClientRect()
+
+let level = levels[levelIndex]
+
+for(let obs of obstacles){
+
+let i = obs.dataset.index
+let data = level.obstacles[i]
+
+let r = obs.getBoundingClientRect()
+
+if(
+p.left < r.right &&
+p.right > r.left &&
+p.top < r.bottom &&
+p.bottom > r.top
+){
+triggerQuiz(data)
+}
+}
+
+// 🏁 goal
+if(
+p.left < g.right &&
+p.right > g.left &&
+p.top < g.bottom &&
+p.bottom > g.top
+){
+nextLevel()
+}
+}
+
+// ❓ quiz system
+function triggerQuiz(data){
+
+if(data.used) return
+data.used = true
+
+activeObstacle = data
+gameRunning = false
+
+document.getElementById("quizBox").style.display = "block"
+document.getElementById("questionText").innerText = data.q
+document.getElementById("answerInput").value = ""
+}
+
+// 🧠 answer check
+function submitAnswer(){
+
+let user = document.getElementById("answerInput").value.toLowerCase().trim()
+let correct = activeObstacle.a.toLowerCase()
+
+document.getElementById("quizBox").style.display = "none"
+gameRunning = true
+
+let penalty = (levelIndex + 1) * 10
+let reward = (levelIndex + 1) * 15
+
+if(user === correct){
+score += reward
+document.getElementById("message").innerText = "Correct! +" + reward
+} else {
+lives--
+score -= penalty
+document.getElementById("message").innerText = "Wrong! -" + penalty
+}
+
+updateStats()
+
+if(lives <= 0){
+document.body.innerHTML = `<h1>Game Over</h1><h2>Score: ${score}</h2>`
+}
+}
+
+// 🔼 level up
+function nextLevel(){
+
+levelIndex++
+
+if(levelIndex >= levels.length){
+document.body.innerHTML = `
+<h1>🎉 You Became an Engineer!</h1>
+<h2>Final Score: ${score}</h2>`
+return
+}
+
+updateProgress()
+renderLevel()
+}
+
+// 🚀 start
+renderLevel()
+updateStats()
+updateProgress()
+
+</script>
+
+</body>
+</html>
